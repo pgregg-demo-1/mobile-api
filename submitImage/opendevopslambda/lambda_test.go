@@ -9,6 +9,8 @@ import (
 	"github.com/aws/aws-sdk-go/service/dynamodb/dynamodbiface"
 	"github.com/aws/aws-sdk-go/service/s3"
 	"github.com/aws/aws-sdk-go/service/s3/s3iface"
+	"net/http"
+	"net/http/httptest"
 	"testing"
 )
 
@@ -32,16 +34,16 @@ func (d mockedPutItem) PutItem(input *dynamodb.PutItemInput) (*dynamodb.PutItemO
 
 func TestHandler(t *testing.T) {
 	t.Run("Successful Request", func(t *testing.T) {
-		mpo := mockedPutOjbect {
+		mpo := mockedPutOjbect{
 			Response: s3.PutObjectOutput{},
 		}
 
-		mpi := mockedPutItem {
+		mpi := mockedPutItem{
 			Response: dynamodb.PutItemOutput{},
 		}
 
 		d := Dependency{
-			DepS3: mpo,
+			DepS3:       mpo,
 			DepDynamoDB: mpi,
 		}
 
@@ -51,7 +53,11 @@ func TestHandler(t *testing.T) {
 		ctx = lambdacontext.NewContext(ctx, lc)
 
 		qsp := map[string]string{}
-		qsp["url"] = "https://cdn.britannica.com/05/30105-004-644BE36D.jpg"
+		server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			_, _ = w.Write([]byte("image fixture"))
+		}))
+		defer server.Close()
+		qsp["url"] = server.URL + "/image.jpg"
 
 		request := events.APIGatewayProxyRequest{
 			QueryStringParameters: qsp,

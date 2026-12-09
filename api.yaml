@@ -1,125 +1,151 @@
 openapi: "3.0.0"
 info:
-  version: 1.0.0
-  title: Swagger Petstore
+  version: 1.1.0
+  title: Image submission and cluster capacity API
+  description: Illustrative demo API, not Nutanix's real roadmap.
   license:
     name: MIT
-servers:
-  - url: http://petstore.swagger.io/v1
 paths:
-  /pets:
+  /bootstrap:
     get:
-      summary: List all pets
-      operationId: listPets
-      tags:
-        - pets
+      summary: Submit an image for classification
+      operationId: submitImage
       parameters:
-        - name: limit
+        - name: url
           in: query
-          description: How many items to return at one time (max 100)
-          required: false
-          schema:
-            type: integer
-            maximum: 100
-            format: int32
-      responses:
-        '200':
-          description: A paged array of pets
-          headers:
-            x-next:
-              description: A link to the next page of responses
-              schema:
-                type: string
-          content:
-            application/json:    
-              schema:
-                $ref: "#/components/schemas/Pets"
-        default:
-          description: unexpected error
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/Error"
-    post:
-      summary: Create a pet
-      operationId: createPets
-      tags:
-        - pets
-      requestBody:
-        content:
-          application/json:
-            schema:
-              $ref: '#/components/schemas/Pet'
-        required: true
-      responses:
-        '201':
-          description: Null response
-        default:
-          description: unexpected error
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/Error"
-  /pets/{petId}:
-    get:
-      summary: Info for a specific pet
-      operationId: showPetById
-      tags:
-        - pets
-      parameters:
-        - name: petId
-          in: path
           required: true
-          description: The id of the pet to retrieve
           schema:
             type: string
-        - name: petAlias
-          in: path
-          required: false
-          description: The alias of the pet to retrieve
-          schema:
-            type: string
+            format: uri
       responses:
         '200':
-          description: Expected response to a valid request
+          description: Image submitted
+        '500':
+          description: Image submission failed
+  /clusters/capacity:
+    get:
+      summary: Report CPU, memory, storage and GPU capacity per cluster
+      operationId: getClusterCapacityReport
+      description: >-
+        GPU counts measure devices, not GPU memory or compute activity.
+        Utilization is used / total * 100. Clusters without GPUs always return
+        gpu_total, gpu_used and gpu_utilization_percent as zero. A telemetry
+        failure returns an error rather than zero usage or a partial report.
+      responses:
+        '200':
+          description: Capacity per cluster; an empty inventory returns an empty clusters array
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/Pet"
-        default:
-          description: unexpected error
+                $ref: '#/components/schemas/CapacityReport'
+        '502':
+          description: Telemetry failed, timed out or contained invalid data
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/Error"
+                $ref: '#/components/schemas/Error'
+        '503':
+          description: Telemetry source is not configured
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
 components:
   schemas:
-    Pet:
+    CapacityReport:
+      type: object
+      required: [clusters]
+      properties:
+        clusters:
+          type: array
+          items:
+            $ref: '#/components/schemas/ClusterCapacity'
+    ClusterCapacity:
       type: object
       required:
-        - id
-        - name
+        - cluster_id
+        - cluster_name
+        - cpu_total
+        - cpu_used
+        - cpu_utilization_percent
+        - memory_total
+        - memory_used
+        - memory_utilization_percent
+        - storage_total
+        - storage_used
+        - storage_utilization_percent
+        - gpu_total
+        - gpu_used
+        - gpu_utilization_percent
       properties:
-        id:
+        cluster_id:
+          type: string
+          example: ai-cluster
+        cluster_name:
+          type: string
+          example: AI workloads
+        cpu_total:
+          type: number
+          minimum: 0
+          description: Total CPU cores
+        cpu_used:
+          type: number
+          minimum: 0
+          description: Used CPU cores; no greater than cpu_total
+        cpu_utilization_percent:
+          $ref: '#/components/schemas/UtilizationPercent'
+        memory_total:
           type: integer
           format: int64
-        name:
-          type: string
-        tag:
-          type: string
-    Pets:
-      type: array
-      maxItems: 100
-      items:
-        $ref: "#/components/schemas/Pet"
+          minimum: 0
+          description: Total memory in bytes
+        memory_used:
+          type: integer
+          format: int64
+          minimum: 0
+          description: Used memory in bytes; no greater than memory_total
+        memory_utilization_percent:
+          $ref: '#/components/schemas/UtilizationPercent'
+        storage_total:
+          type: integer
+          format: int64
+          minimum: 0
+          description: Total storage in bytes
+        storage_used:
+          type: integer
+          format: int64
+          minimum: 0
+          description: Used storage in bytes; no greater than storage_total
+        storage_utilization_percent:
+          $ref: '#/components/schemas/UtilizationPercent'
+        gpu_total:
+          type: integer
+          format: int64
+          minimum: 0
+          description: Total GPU devices; zero for clusters without GPUs
+          example: 8
+        gpu_used:
+          type: integer
+          format: int64
+          minimum: 0
+          description: Used GPU devices; no greater than gpu_total, zero without GPUs
+          example: 3
+        gpu_utilization_percent:
+          type: number
+          format: double
+          minimum: 0
+          maximum: 100
+          description: gpu_used / gpu_total * 100; zero when gpu_total is zero
+          example: 37.5
+    UtilizationPercent:
+      type: number
+      format: double
+      minimum: 0
+      maximum: 100
+      description: Used / total * 100; zero when total is zero
     Error:
       type: object
-      required:
-        - code
-        - message
+      required: [message]
       properties:
-        code:
-          type: integer
-          format: int32
         message:
           type: string
