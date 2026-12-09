@@ -5,6 +5,12 @@ Globals:
   Function:
     Timeout: 5
 
+Parameters:
+  ClusterTelemetryURL:
+    Type: String
+    Default: ''
+    Description: HTTP(S) endpoint returning cluster telemetry; empty disables capacity reporting
+
 Resources:
   SubmitImageFunction:
     Type: AWS::Serverless::Function
@@ -15,6 +21,9 @@ Resources:
       Handler: bootstrap
       Runtime: provided.al2
       Tracing: Active
+      Environment:
+        Variables:
+          CLUSTER_TELEMETRY_URL: !Ref ClusterTelemetryURL
       Policies:
         - AmazonDynamoDBFullAccess
         - AmazonS3FullAccess
@@ -24,6 +33,11 @@ Resources:
           Type: Api
           Properties:
             Path: /bootstrap
+            Method: GET
+        ClusterCapacity:
+          Type: Api
+          Properties:
+            Path: /clusters/capacity
             Method: GET
       Tags:
         Name: submitImage
